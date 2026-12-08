@@ -140,9 +140,79 @@ export function getBookingRoom(item: Pick<BookingItem, "ruangan" | "jenis_ruanga
   return raw === "-" ? "" : raw;
 }
 
+/**
+ * Memecah string ruangan yang dipisahkan koma menjadi array nama ruangan unik yang bersih.
+ */
+export function parseRoomList(roomStr: string | null | undefined): string[] {
+  if (!roomStr) return [];
+  const parts = roomStr
+    .split(",")
+    .map((r) => r.trim())
+    .filter((r) => r.length > 0 && r !== "-");
+  return Array.from(new Set(parts));
+}
+
+/**
+ * Memecah string jam yang dipisahkan titik koma (;) menjadi array slot jam.
+ */
+export function parseJamSlots(jam: string | null | undefined): string[] {
+  if (!jam) return [];
+  const trimmed = jam.trim();
+  if (!trimmed || trimmed === "-") return [];
+  return trimmed
+    .split(";")
+    .map((slot) => slot.trim())
+    .filter((slot) => slot.length > 0 && slot !== "-");
+}
+
+/**
+ * Mengubah teks nama menjadi Title Case yang konsisten (mis. "JOHN DOE" -> "John Doe").
+ */
+export function formatTitleCase(name: string | null | undefined): string {
+  if (!name) return "";
+  const cleaned = name.trim().replace(/\s+/g, " ");
+  if (!cleaned || cleaned === "-") return "";
+  return cleaned
+    .split(" ")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+}
+
+/**
+ * Menambahkan N hari pada tanggal YYYY-MM-DD dan mengembalikan YYYY-MM-DD.
+ */
+export function addDaysToDateString(dateStr: string, days: number): string {
+  const normalized = normalizeBookingDate(dateStr);
+  if (!normalized) return dateStr;
+  const [year, month, day] = normalized.split("-").map(Number);
+  const d = new Date(Date.UTC(year, month - 1, day + days));
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${dd}`;
+}
+
+/**
+ * Memformat tanggal YYYY-MM-DD menjadi format Indonesia lengkap (mis. "Selasa, 8 Des 2026").
+ */
+export function formatIndonesianDate(value: string | null | undefined): string {
+  const normalized = normalizeBookingDate(value);
+  if (!normalized) return "-";
+  const [year, month, day] = normalized.split("-").map(Number);
+  const dateObj = new Date(Date.UTC(year, month - 1, day));
+  const formatted = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(dateObj);
+
+  return formatted.replace(/\./g, "");
+}
+
 export function getBookingPic(item: Pick<BookingItem, "pic" | "nama_pengisi">): string {
-  const raw = (item.pic || item.nama_pengisi || "").trim();
-  return raw === "-" ? "" : raw;
+  return formatTitleCase(item.pic || item.nama_pengisi);
 }
 
 /**
@@ -189,10 +259,15 @@ export function matchesBookingFilters(
   filters: BookingFilterState
 ): boolean {
   const itemRoom = getBookingRoom(item);
+  const itemRooms = parseRoomList(itemRoom);
   const itemPic = getBookingPic(item);
   const itemDate = normalizeBookingDate(item.tanggal_mulai);
 
-  if (filters.selectedRoom && filters.selectedRoom !== "ALL" && itemRoom !== filters.selectedRoom) {
+  if (
+    filters.selectedRoom &&
+    filters.selectedRoom !== "ALL" &&
+    !itemRooms.includes(filters.selectedRoom)
+  ) {
     return false;
   }
 

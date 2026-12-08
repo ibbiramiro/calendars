@@ -8,6 +8,7 @@ import {
   buildCalendarExportUrl,
   getBookingRoom,
   matchesBookingFilters,
+  parseRoomList,
   prepareUpcomingBookings,
 } from "@/lib/bookings";
 
@@ -50,15 +51,25 @@ export default function BookingDashboard({
   );
 
   const totalBookings = filteredBookings.length;
-  const uniqueRooms = useMemo(
-    () => new Set(filteredBookings.map((b) => getBookingRoom(b)).filter(Boolean)).size,
-    [filteredBookings]
-  );
+  const uniqueRooms = useMemo(() => {
+    const rooms = new Set<string>();
+    for (const b of filteredBookings) {
+      for (const r of parseRoomList(getBookingRoom(b))) {
+        rooms.add(r);
+      }
+    }
+    return rooms.size;
+  }, [filteredBookings]);
 
-  const totalActiveRooms = useMemo(
-    () => new Set(activeBookings.map((b) => getBookingRoom(b)).filter(Boolean)).size,
-    [activeBookings]
-  );
+  const totalActiveRooms = useMemo(() => {
+    const rooms = new Set<string>();
+    for (const b of activeBookings) {
+      for (const r of parseRoomList(getBookingRoom(b))) {
+        rooms.add(r);
+      }
+    }
+    return rooms.size;
+  }, [activeBookings]);
 
   const isFiltered =
     Boolean(searchQuery.trim()) ||
